@@ -80,6 +80,7 @@ input,textarea,select{border-radius:10px;border:1px solid rgba(90,58,24,.45);box
 .toast{border:1px solid #24150a;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 #usec{display:flex;gap:6px;justify-content:center;width:min(100%,640px)}#usec .btn{flex:1;padding:8px 4px;font-size:.8rem;letter-spacing:.02em}
 .srow{position:relative;width:100%;min-height:42px;padding:0 30px;box-sizing:border-box;display:flex;justify-content:center;align-items:center}.hnd{pointer-events:auto;position:absolute;top:50%;transform:translateY(-50%);width:26px;height:42px;padding:0;display:flex;align-items:center;justify-content:center;background:#5a3a22;color:#f2d98a;border:1px solid #24150a;font-size:.9rem;line-height:1;cursor:pointer;touch-action:none;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.35)}.hnd.l{left:0;border-left:0;border-radius:0 12px 12px 0}.hnd.r{right:0;border-right:0;border-radius:12px 0 0 12px}#uwrap{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}#uwrap.cl,#actw.cl{display:none!important}
+#advLog p{white-space:pre-line}
 body.mob #bot .act .btn{font-size:.72rem;padding:10px 3px}body.mob .panel{width:96vw;padding:18px 14px}
 </style>
 </head>
@@ -138,6 +139,7 @@ next();
    IA propia del juego (sin internet) · mejoras de juego: ayudas, efectos, órdenes, clima, logros */
 const T=THREE,$=id=>document.getElementById(id);
 const onLoad=f=>document.readyState==='complete'?setTimeout(f,0):addEventListener('load',f);
+const popup=t=>{const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3500);};
 (function(){function setup(hid,tid){const h=document.getElementById(hid),t=document.getElementById(tid);if(!h||!t)return;
  const sync=()=>{const cl=t.classList.contains('cl');h.textContent=cl?'▲':'▼';h.title=cl?'Abrir':'Ocultar';h.setAttribute('aria-expanded',String(!cl));};
  const set=c=>{t.classList.toggle('cl',c);sync();};let y0=null;
@@ -153,6 +155,8 @@ let HINTOFF=0;
  addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4){g=null;clr(dx);}},true);
  addEventListener('pointerup',()=>{g=null;},true);addEventListener('pointercancel',()=>{g=null;},true);
  const st=document.createElement('style');st.textContent='.toast,#hint{touch-action:none}#hint{pointer-events:auto!important}';document.head.appendChild(st);})();
+const dsave=async(name,data)=>{const d=window.claude&&claude.use?await claude.use('downloads'):null;if(!d)throw new Error('Las descargas no están disponibles aquí.');await d.save({filename:name,data});};
+const askOk=m=>new Promise(res=>{const o=document.createElement('div');o.className='ov';o.style.cssText='display:flex;z-index:95';o.innerHTML='<div class="panel"><div class="sub" style="opacity:1;white-space:pre-line"></div><div class="acts2"><button class="btn" data-k="1">Aceptar</button><button class="btn alt" data-k="0">Cancelar</button></div></div>';o.querySelector('.sub').textContent=m;o.onclick=e=>{const b=e.target.closest('button');if(!b)return;o.remove();res(b.dataset.k==='1');};document.body.appendChild(o);});
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // ---------- progreso guardado ----------
 var modeOpen=0,OLE=0,WAVE=1,TWT=0,BS={d:{},k:{},e:{}},EN=null,REP=null,CAS=new Uint8Array(504),SPK=new Uint8Array(504),SIEGE=0,LP=null,LT=null,WMAT={},SPG=null,SPM=null,shopSel=-1,wsel=0,wdrag=0,wlast=-1,usec='t',tdel=0;
@@ -250,7 +254,7 @@ async function usbOpen(){try{const [h]=await showOpenFilePicker({types:FT,multip
 async function usbOn(){if(!USB)return;try{if(await USB.requestPermission({mode:'readwrite'})!=='granted'){MSG='Permiso denegado.';return ui();}}catch(e){}ST='needs';MSG='';await usbSync();ui();}
 function usbOff(){USB=null;ST='none';MSG='Pendrive desvinculado del juego (tu archivo sigue en el pendrive).';hSet(null);ui();}
 // copias de seguridad: Drive (menú compartir), descarga y carga
-function dl(txt){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=FN;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);}
+function dl(txt){return dsave(FN,txt).catch(e=>{try{note('No se pudo descargar: '+(e&&e.message||e));}catch(x){}});}
 async function drive(){
  if(!TEST&&!SV.t)SV.t=Date.now();
  const txt=await cur(),f=new File([txt],FN,{type:'application/json'});
@@ -275,7 +279,7 @@ function imp(){
    applyRaw(r.result);
   };r.readAsText(fl);};
  i.click();}
-function helpUI(){return '<details><summary class="sub" style="cursor:pointer">❓ Cómo se juega</summary><div class="sub">1. En <b>Tienda</b> compra tropas con oro.<br>2. En <b>Guerra</b> pulsa «Ir a la guerra».<br>3. Toca una tropa abajo y luego el lado izquierdo del campo para colocarla.<br>4. Pulsa «Empezar batalla».<br>5. Ganar da oro y XP: al subir de nivel se desbloquean tropas y mapas.</div></details>';}
+function helpUI(){return '<details><summary class="sub" style="cursor:pointer">❓ Cómo se juega</summary><div class="sub">1. En <b>Tienda</b> compra tropas con oro.<br>2. En <b>Guerra</b> pulsa «Ir a la guerra».<br>3. Toca una tropa abajo y luego el lado izquierdo del campo para colocarla.<br>4. Pulsa «Empezar batalla».<br>5. Ganar da oro y XP: al subir de nivel se desbloquean tropas y mapas.<br>6. Al final de la Tienda hay 🎁 Cofres (común, normal y legendario) con premios sorpresa.</div></details>';}
 function syncUI(){
  let h='<h2 style="font-size:1rem;margin-top:16px">Guardar mi partida</h2><div class="sub" id="usbst">'+line()+'</div><div class="acts2"><button class="btn alt" id="usbS">💾 Guardar ahora</button></div>';
  h+='<div class="row"><div class="tx"><b>🔌 Pendrive</b> <small>(solo PC con Chrome o Edge)</small><br><small>Una vez conectado, todo lo que juegues se guarda solo en el pendrive.</small></div></div>';
@@ -307,6 +311,9 @@ return {q,flush,line,syncUI,helpUI,bind,imp,dl:bajar,usbOpen,usbOn,FSA,state:()=
 const R=new T.WebGLRenderer({antialias:true});
 const MOBD=matchMedia('(pointer:coarse)').matches;R.setPixelRatio(Math.min(devicePixelRatio,MOBD?1.5:2));R.shadowMap.enabled=true;R.shadowMap.type=MOBD?T.PCFShadowMap:T.PCFSoftShadowMap;R.outputEncoding=T.sRGBEncoding;
 document.body.appendChild(R.domElement);
+(function(){let tm=0;const cv=R.domElement;
+ cv.addEventListener('webglcontextlost',e=>{e.preventDefault();clearTimeout(tm);setTimeout(()=>{try{const x=R.getContext().getExtension('WEBGL_lose_context');if(x)x.restoreContext();}catch(z){}},800);tm=setTimeout(()=>crashUI('Se perdieron los gráficos del dispositivo.'),5000);});
+ cv.addEventListener('webglcontextrestored',()=>{clearTimeout(tm);const o=document.getElementById('crashO');if(o){o.remove();CRASHED=0;}});})();
 const S=new T.Scene();S.background=new T.Color(0xcfc6b2);S.fog=new T.Fog(0xcfc6b2,32,75);
 const C=new T.PerspectiveCamera(38,1,.1,200);
 const VM={auto:'📱💻 Pantalla: automática',mob:'📱 Pantalla: móvil (vertical)',pc:'💻 Pantalla: PC (horizontal)'};
@@ -538,11 +545,12 @@ addEventListener('pointerdown',()=>music(),{once:true});
 function campUI(){const p=$('panel');if(!SV.name)return nameUI();const fc=curF();if(!SV.tut&&UX)setTimeout(UX.tour,300);
  let h='<div class="ttl">LEGIONES</div><div class="bub"><button class="bb" data-t="army">🛡 Mi ejército</button><button class="bb" id="adv">🧠 Estratega (IA del juego)</button></div><h2>'+esc(SV.name)+'</h2><div class="sub" style="text-align:center">Nivel '+SV.level+'/100 · XP '+SV.xp+'/'+(SV.level<100?xpAt(SV.level+1):'máx')+' · '+coin+' '+SV.gold+'</div>';
  if(tab!=='set'&&SY.has()&&SY.state()!=='ok')h+='<div class="row"><div class="tx"><b>🔌 Pendrive sin activar</b><br><small>Tu partida aún no se guarda en el pendrive.</small></div><button class="btn" id="usbA">Activar</button></div>';
- if(tab==='war')h+='<div class="row"><div class="tx"><b>Próximo enemigo: '+fc.n+'</b><br><small>'+fc.d+'</small></div></div><div class="row"><div class="tx"><b>Mapa: '+MAPS[SV.map].n+'</b><br><small>'+MAPS[SV.map].ds+'</small>'+(MAPS[SV.map].rep?'<br><small>'+MAPS[SV.map].rep.join(' · ')+'</small>':'')+'</div></div><div class="acts2" style="grid-template-columns:1fr"><button class="btn alt" id="mapmode">🗺 Modo Mapa: '+(SV.rnd?'🎲 Al azar':MAPS[SV.map].n)+(mapOpen?' ▲':' ▼')+'</button></div>'+(mapOpen?'<div class="acts2"><button class="btn alt" data-m="-1"'+(SV.rnd?' style="border-color:var(--acc)"':'')+'>🎲 Al azar</button>'+MAPS.map((m,i)=>SV.level>=m.u?'<button class="btn alt" data-m="'+i+'"'+(i===SV.map&&!SV.rnd?' style="border-color:var(--acc)"':'')+'>'+m.n+'</button>':'<button class="btn alt" disabled>🔒 '+m.u+'</button>').join('')+'</div>':'')+modeHTML()+dqHTML(coin)+'<div class="acts2" style="grid-template-columns:1fr;justify-items:center;margin:28px 0"><button class="btn" id="fight" style="width:85%;padding:20px 8px;font-size:1.1rem">⚔ Ir a la guerra</button></div><div class="acts2">'+(admOK?'<button class="btn alt" id="wall">🗺 Editor de terreno</button>':'')+'</div>';
+ if(tab==='war')h+='<div class="row"><div class="tx"><b>Próximo enemigo: '+fc.n+'</b><br><small>'+fc.d+'</small></div></div><div class="row"><div class="tx"><b>Mapa: '+MAPS[SV.map].n+'</b><br><small>'+MAPS[SV.map].ds+'</small>'+(MAPS[SV.map].rep?'<br><small>'+MAPS[SV.map].rep.join(' · ')+'</small>':'')+'</div></div><div class="acts2" style="grid-template-columns:1fr"><button class="btn alt" id="mapmode">🗺 Modo Mapa: '+(SV.rnd?'🎲 Al azar':MAPS[SV.map].n)+(mapOpen?' ▲':' ▼')+'</button></div>'+(mapOpen?'<div class="acts2"><button class="btn alt" data-m="-1"'+(SV.rnd?' style="border-color:var(--acc)"':'')+'>🎲 Al azar</button>'+MAPS.map((m,i)=>SV.level>=m.u?'<button class="btn alt" data-m="'+i+'"'+(i===SV.map&&!SV.rnd?' style="border-color:var(--acc)"':'')+'>'+m.n+'</button>':'<button class="btn alt" disabled>🔒 '+m.u+'</button>').join('')+'</div>':'')+modeHTML()+dqHTML(coin)+chestSlotsHTML()+'<div class="acts2" style="grid-template-columns:1fr;justify-items:center;margin:28px 0"><button class="btn" id="fight" style="width:85%;padding:20px 8px;font-size:1.1rem">⚔ Ir a la guerra</button></div><div class="acts2">'+(admOK?'<button class="btn alt" id="wall">🗺 Editor de terreno</button>':'')+'</div>';
   else if(tab==='shop'){ORD().forEach(i=>{const t=TYPES[i],lk=SV.level<t.u;h+='<div class="row" data-r="'+i+'" style="cursor:pointer'+(i===shopSel?';outline:2px solid var(--acc);border-radius:10px':'')+'">'+pic(i,lk)+'<div class="tx"><b>'+esc(t.n)+'</b><br><small>'+esc(t.ds)+'</small><br><small>'+(UX?UX.cnt(t):'')+'</small></div><div>'+(lk?'🔒 Nv '+t.u:'×'+SV.own[i]+(upl(i)?' ⬆'+upl(i):'')+'<br><small>'+t.cost+' '+coin+'</small>')+'</div></div>';});
    h+='<h2 style="font-size:1rem;margin-top:14px">🧱 Muros</h2><div class="sub">Compra tramos y colócalos en cada batalla como quieras.</div>';
    [1,2,3,4,6].forEach(m=>{const w=WM[m];h+='<div class="row"><div class="tx"><b>'+w.n+'</b><br><small>'+(w.tw?'Dispara al enemigo cercano · vida '+w.hp:'Vida '+w.hp+' por tramo')+'</small></div><div>×'+SV.wown[m]+' <button class="btn alt" data-w="'+m+'"'+(SV.gold<w.cost?' disabled':'')+'>'+w.cost+' '+coin+'</button></div></div>';});
    h+='<div class="row"><div class="tx"><b>🪤 Estacas</b><br><small>Hieren al enemigo que pisa la casilla</small></div><div>×'+(SV.sown|0)+' <button class="btn alt" data-k="1"'+(SV.gold<20?' disabled':'')+'>20 '+coin+'</button></div></div>';
+   h+='<h2 style=\"font-size:1rem;margin-top:14px\">🎁 Cofres</h2><div class=\"sub\">Compra un cofre y se guarda en una de tus 6 casillas de ⚔ Guerra, donde tarda en abrirse (común 10 min, normal 1 h, legendario 3 h). Debajo de cada uno verás la probabilidad de cada premio.</div>'+CHESTS.map(c=>'<div class=\"row\"><div class=\"tx\"><b>'+c.ic+' '+c.n+'</b><br><small>'+c.d+'</small><br><small>'+c.t.map(e=>e[0]+'% '+e[1]).join(' · ')+'</small></div><div><button class=\"btn alt\" data-ch=\"'+c.id+'\"'+(SV.gold<c.cost?' disabled':'')+'>'+c.cost+' '+coin+'</button></div></div>').join('');
    if(shopSel>=0){const t=TYPES[shopSel],lk=SV.level<t.u,ul=upl(shopSel),uc=Math.round(t.cost*(ul+1)*1.5);h+='<div class="acts2" style="position:sticky;bottom:0;background:var(--paper);padding:8px 0"><b style="align-self:center">'+esc(t.n)+'</b><button class="btn" data-buy="'+shopSel+'"'+(lk||SV.gold<t.cost?' disabled':'')+'>Comprar '+t.cost+'</button><button class="btn alt" data-up="'+shopSel+'"'+(lk||ul>=5||SV.gold<uc?' disabled':'')+'>⬆ '+(ul>=5?'Máx':'Mejorar '+uc)+'</button><button class="btn alt" id="tryT">🧪 Probar tropa</button></div>';}}
  else if(tab==='army'){const l=ORD().filter(i=>SV.own[i]>0);h+=l.length?l.map(i=>'<div class="row">'+pic(i)+'<div class="tx"><b>'+esc(TYPES[i].n)+'</b><br><small>Vida '+TYPES[i].hp+' · Daño '+TYPES[i].d+'</small></div><div>×'+SV.own[i]+'</div></div>').join(''):'<div class="sub">Aún no tienes tropas. Compra en la tienda.</div>';}
  else h+='<h2 style="font-size:1rem">Ajustes</h2><div class="acts2"><button class="btn alt" id="mus">'+(SV.mus?'🔊 Música: sí':'🔇 Música: no')+'</button><button class="btn alt" id="sfx">'+(SV.nosfx?'🔇 Efectos: no':'🔊 Efectos: sí')+'</button><button class=\"btn alt\" id=\"view\">'+(VM[SV.view||'auto']||VM.auto)+'</button></div>'+SY.helpUI()+UX.achUI()+IA.brainUI()+SY.syncUI()+'<div class="acts2"><button class="btn" id="adm">🔑 Administrador</button><button class="btn alt" id="rst">🗑 Borrar partida</button></div>';
@@ -550,6 +558,8 @@ function campUI(){const p=$('panel');if(!SV.name)return nameUI();const fc=curF()
  const sc0=p.scrollTop;p.innerHTML=h;p.scrollTop=sc0;const on=(id,f)=>{if($(id))$(id).onclick=f;};
  p.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;campUI();});
  p.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{shopSel=+b.dataset.r;campUI();});
+  p.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>chestBuy(b.dataset.ch));
+  p.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>slotOpen(+b.dataset.sl));
   p.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const m=+b.dataset.w,w=WM[m];if(SV.gold>=w.cost){SV.gold-=w.cost;SV.wown[m]++;save();hud();campUI();}});
   if($('modeBtn'))$('modeBtn').onclick=()=>{modeOpen=!modeOpen;campUI();};
   p.querySelectorAll('[data-md2]').forEach(b=>b.onclick=()=>{SV.mode=+b.dataset.md2;modeOpen=0;save();campUI();});
@@ -958,7 +968,8 @@ function spread(ti,team,n){const d=team?1:-1;for(let k=0;k<n;k++)add(ti,team,d*(
 function startTest(a,na,b,nb){OLE=0;waveBadge('');BS={d:{},k:{},e:{}};LT=[a,na,b,nb];SVB=JSON.stringify(SV);TEST=1;CAS.fill(0);SPK.fill(0);SV.wall=Array(504).fill(0);WH=[];OBS=0;phase='place';IA.cur='';IA.en='Prueba';UX.wx();clearAll();buildStruct();$('camp').style.display='none';
  add(-1,0,-12.5,0).king=1;add(-1,1,12.5,0).king=1;spread(a,0,na);spread(b,1,nb);
  engaged=false;ft=0;gainXP=0;DEAD=[0,0];N0=null;MO=[1,1];phase='fight';ghost.visible=false;$('bot').style.display='none';UX.fightOn();hud();}
-function startPlace(){if(SV.rnd){const c=MAPS.map((m,i)=>i).filter(i=>i!==GM&&SV.level>=MAPS[i].u);if(c.length){SV.map=c[Math.floor(Math.random()*c.length)];setMap(SV.map);}}else if(SV.map!==GM)buildLag(SV.map,MAPS[SV.map],MAPS[SV.map].dec||'flor');CAS.fill(0);SPK.fill(0);SV.wall=Array(504).fill(0);WH=[];wsel=0;tdel=0;usec='t';HINTOFF=0;phase='place';IA.cur='';IA.en=curF().n;UX.wx();clearAll();if(!isG())spawnWild();const pk=add(-1,0,-12.5,0);pk.king=1;$('camp').style.display='none';$('bot').style.display='flex';
+function startPlace(){try{startPlace0();}catch(e){console.error(e);try{TEST=0;camp();}catch(x){}popup('⚠ No se pudo preparar la batalla ('+((e&&e.message)||'error')+'). Inténtalo otra vez.');}}
+function startPlace0(){if(SV.rnd){const c=MAPS.map((m,i)=>i).filter(i=>i!==GM&&SV.level>=MAPS[i].u);if(c.length){SV.map=c[Math.floor(Math.random()*c.length)];setMap(SV.map);}}else if(SV.map!==GM)buildLag(SV.map,MAPS[SV.map],MAPS[SV.map].dec||'flor');CAS.fill(0);SPK.fill(0);SV.wall=Array(504).fill(0);WH=[];wsel=0;tdel=0;usec='t';HINTOFF=0;phase='place';IA.cur='';IA.en=curF().n;UX.wx();clearAll();if(!isG())spawnWild();const pk=add(-1,0,-12.5,0);pk.king=1;$('camp').style.display='none';$('bot').style.display='flex';
   sel=TYPES.findIndex((t,i)=>SV.level>=t.u&&SV.own[i]>0);if(SIEGE){castle();buildStruct();}hud();buildUnits();}
 $('back').onclick=()=>{if(phase==='place')camp();};
 $('again').onclick=camp;
@@ -970,14 +981,51 @@ function DM(){return [.8,1,1.3][dfv()]||1;}
 function modeHTML(){const M=[['Normal','Batalla clásica contra un ejército y su rey'],['Asedio','Ataca un castillo con murallas y torres · +50% de oro'],['Oleadas','Sobrevive a oleadas cada vez más fuertes · récord: '+(SV.bw|0)]],m=SV.mode|0,d=dfv();
  return '<div class="acts2" style="grid-template-columns:1fr"><button class="btn alt" id="modeBtn">⚔ Modo: '+M[m][0]+(modeOpen?' ▲':' ▼')+'</button></div>'+(modeOpen?M.map((x,i)=>'<div class="row"><div class="tx"><b>'+x[0]+'</b><br><small>'+x[1]+'</small></div><button class="btn'+(i===m?'':' alt')+'" data-md2="'+i+'">'+(i===m?'✔ Elegido':'Elegir')+'</button></div>').join(''):'')+'<div class="sub" style="margin-top:8px">Dificultad (vale para todos los modos)</div><div class="acts2">'+['Fácil','Normal','Difícil'].map((n,i)=>'<button class="btn'+(i===d?'':' alt')+'" data-df="'+i+'">'+n+'</button>').join('')+'</div>';}
 function dqRw(m){return Math.round((m[3]+SV.level*5)*.4);}
-function rollChest(win){if(TEST)return null;if(!((win&&Math.random()<(SIEGE?.6:.35))||(OLE&&WAVE-1>=3&&Math.random()<.4)))return null;
- const d=dfv(),x=Math.random()-(d===2?.08:d===0?-.05:0)-(SIEGE?.08:0),L=SV.level,li=[];
- const pick=m=>{const c=[];TYPES.forEach((t,i)=>{if(t.u<=L&&t.cost>=50&&t.cost<=m)c.push(i);});return c.length?c[Math.floor(Math.random()*c.length)]:-1;};
- let nm,g;
- if(x<.06){nm='épico';g=100+L*5;SV.wown[6]++;li.push('1 torreta');const i=pick(1200);if(i>=0){SV.own[i]++;li.push('1 '+TYPES[i].n);}}
- else if(x<.30){nm='de plata';g=50+L*3;const i=pick(400);if(i>=0){SV.own[i]++;li.push('1 '+TYPES[i].n);}else{SV.wown[3]+=3;li.push('3 muros de piedra');}}
- else{nm='común';g=25+L*2;if(Math.random()<.5){SV.wown[1]+=4;li.push('4 muros de madera');}else{SV.sown=(SV.sown|0)+2;li.push('2 estacas');}}
- SV.gold+=g;return {t:'\n\n🎁 ¡Cofre '+nm+'!: +'+g+' oro, '+li.join(', ')};}
+const CHESTS=[
+{id:'c',n:'Cofre común',ic:'📦',cost:60,d:'Materiales básicos para ir empezando.',t:[
+ [40,'4 muros de madera',()=>{SV.wown[1]+=4;return['4 muros de madera'];}],
+ [30,'3 estacas',()=>{SV.sown=(SV.sown|0)+3;return['3 estacas'];}],
+ [18,'2 muros de piedra',()=>{SV.wown[3]+=2;return['2 muros de piedra'];}],
+ [10,'90 de oro',()=>{SV.gold+=90;return['90 de oro'];}],
+ [2,'1 tropa barata (coste hasta 160)',()=>chestTroop(0,160,1)]]},
+{id:'n',n:'Cofre normal',ic:'🎁',cost:250,d:'Buen botín: muros, trampas, oro y a veces una tropa.',t:[
+ [32,'3 muros de piedra y 3 estacas',()=>{SV.wown[3]+=3;SV.sown=(SV.sown|0)+3;return['3 muros de piedra','3 estacas'];}],
+ [28,'1 tropa (coste 50 a 400)',()=>chestTroop(50,400,1)],
+ [18,'6 estacas',()=>{SV.sown=(SV.sown|0)+6;return['6 estacas'];}],
+ [12,'400 de oro',()=>{SV.gold+=400;return['400 de oro'];}],
+ [10,'1 torreta',()=>{SV.wown[6]++;return['1 torreta'];}]]},
+{id:'l',n:'Cofre legendario',ic:'👑',cost:1200,d:'Lo mejor: tropas fuertes, torretas y mucho oro.',t:[
+ [38,'1 tropa fuerte (coste 400 a 1500)',()=>chestTroop(400,1500,1)],
+ [25,'1 torreta y 6 muros de piedra',()=>{SV.wown[6]++;SV.wown[3]+=6;return['1 torreta','6 muros de piedra'];}],
+ [20,'2 tropas (coste 150 a 800)',()=>chestTroop(150,800,2)],
+ [12,'2500 de oro',()=>{SV.gold+=2500;return['2500 de oro'];}],
+ [5,'¡Premio gordo! 1 tropa de élite (coste 800 o más) y 1 torreta',()=>{SV.wown[6]++;return chestTroop(800,1e9,1).concat(['1 torreta']);}]]}];
+function chestTroop(lo,hi,n){const L=SV.level,c=[],r=[];TYPES.forEach((t,i)=>{if(t.u<=L&&t.cost>=lo&&t.cost<=hi)c.push(i);});
+ for(let k=0;k<n;k++){if(!c.length){const g=lo+25;SV.gold+=g;r.push(g+' de oro (todavía no hay tropa de ese tipo para tu nivel)');break;}const i=c[Math.floor(Math.random()*c.length)];SV.own[i]++;r.push('1 '+TYPES[i].n);}return r;}
+const CHD={c:10*60e3,n:3600e3,l:3*3600e3},CHN={c:'10 minutos',n:'1 hora',l:'3 horas'};
+const SL=()=>{const a=SV.slots||(SV.slots=[]);while(a.length<6)a.push(null);return a;};
+function chestAdd(id){const a=SL(),i=a.findIndex(x=>!x);if(i<0)return false;a[i]={id,t:Date.now()+CHD[id]};save();return true;}
+function chestFmt(ms){ms=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60,p=x=>String(x).padStart(2,'0');return h?h+':'+p(m)+':'+p(s):p(m)+':'+p(s);}
+function chestBuy(id){const c=CHESTS.find(x=>x.id===id);if(!c||SV.gold<c.cost)return;
+ if(!SL().some(x=>!x)){popup('Tus 6 casillas de cofres están llenas. Abre alguno en ⚔ Guerra.');return;}
+ SV.gold-=c.cost;chestAdd(c.id);save();hud();popup(c.ic+' '+c.n+' guardado en tus casillas (tarda '+CHN[c.id]+')');campUI();}
+function chestRoll(c){let x=Math.random()*100,a=0,e=c.t[c.t.length-1];for(const q of c.t){a+=q[0];if(x<a){e=q;break;}}return e[2]();}
+function slotOpen(i){const s=SL()[i];if(!s)return;if(Date.now()<s.t){popup('Aún faltan '+chestFmt(s.t-Date.now())+' para abrirlo.');return;}
+ const c=CHESTS.find(x=>x.id===s.id);SL()[i]=null;const got=chestRoll(c);save();hud();chestShow(c,got);}
+function chestShow(c,got){let o=document.getElementById('chestO');if(!o){o=document.createElement('div');o.className='ov';o.id='chestO';o.style.zIndex=60;o.innerHTML='<div class="panel" id="chestP"></div>';document.body.appendChild(o);}
+ const p=document.getElementById('chestP');
+ p.innerHTML='<h2>'+c.ic+' '+c.n+'</h2><div class="sub" style="opacity:1;font-size:1rem">Has conseguido:</div>'+got.map(g=>'<div class="row"><div class="tx"><b>'+esc(g)+'</b></div></div>').join('')+'<div class="acts2" style="grid-template-columns:1fr"><button class="btn" id="chestX">Genial</button></div>';
+ o.style.display='flex';document.getElementById('chestX').onclick=()=>{o.style.display='none';campUI();};}
+function chestSlotsHTML(){const a=SL(),now=Date.now();
+ return '<h2 style="font-size:1rem;margin-top:12px">🎁 Mis cofres</h2><div class="sub">6 casillas. Cada 3 partidas ganas un cofre, y los que compras en la Tienda también se guardan aquí. Tardan en abrirse: común 10 min, normal 1 h, legendario 3 h.</div><div class="acts2" style="grid-template-columns:repeat(3,1fr)">'+a.map((s,i)=>{
+  if(!s)return '<button class="btn alt" disabled style="opacity:.55;padding:14px 4px"><small>Vacía</small></button>';
+  const c=CHESTS.find(x=>x.id===s.id),r=s.t-now;
+  return '<button class="btn'+(r>0?' alt':'')+'" data-sl="'+i+'" style="padding:10px 4px">'+c.ic+'<br><small>'+c.n.replace('Cofre ','')+'</small><br><small data-rdy="'+s.t+'">'+(r>0?'⏳ '+chestFmt(r):'✔ ¡Abrir!')+'</small></button>';}).join('')+'</div>';}
+setInterval(()=>{if(phase!=='camp'||tab!=='war')return;let re=0;document.querySelectorAll('[data-rdy]').forEach(e=>{const r=+e.dataset.rdy-Date.now();if(r>0)e.textContent='⏳ '+chestFmt(r);else if(!e.dataset.dn){e.dataset.dn=1;re=1;}});if(re)campUI();},1000);
+function rollChest(win){if(TEST)return null;SV.bc=(SV.bc|0)+1;if(SV.bc<3)return null;
+ const x=Math.random()*100,id=x<5?'l':x<30?'n':'c',c=CHESTS.find(q=>q.id===id);
+ if(!chestAdd(id))return {t:'\n\n🎁 Te tocaba un '+c.n.toLowerCase()+' (cada 3 partidas), pero tus 6 casillas están llenas. Abre alguno en Guerra y lo recibirás en la próxima partida.'};
+ SV.bc=0;return {t:'\n\n🎁 ¡Cofre conseguido! '+c.ic+' '+c.n+'. Está en tus casillas de ⚔ Guerra y tarda '+CHN[id]+' en abrirse.'};}
 function dqpool(){return [
 ['Gana 2 batallas','w',2,150],['Gana 4 batallas','w',4,350],['Gana 1 asedio','s',1,300],['Derrota a 40 enemigos','k',40,200],['Derrota a 100 enemigos','k',100,450],['Gana 3 batallas','w',3,250],
 ['Gana 1 batalla','w',1,80],['Gana 5 batallas','w',5,450],['Gana 6 batallas','w',6,550],
@@ -1082,7 +1130,16 @@ function update(dt,time){
       s+=statTxt();if(ch)s+=ch.t;if(OLE&&!TEST){if(WAVE-1>(SV.bw|0))SV.bw=WAVE-1;s+='\n🌊 Récord de oleadas: '+(SV.bw|0);}save();setTimeout(()=>{$('mt').textContent=t;$('ms').style.whiteSpace='pre-line';$('ms').textContent=s;$('msg').style.display='flex';hud();},1200);}}
 }
 let last=0;
-function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;pan(dt);update(dt*SPD,t/1000);R.render(S,C);requestAnimationFrame(loop);}
+let ERRN=0,ERRT=0,CRASHED=0;
+function crashUI(e){if(CRASHED)return;CRASHED=1;const o=document.createElement('div');o.className='ov';o.id='crashO';o.style.cssText='display:flex;z-index:99';
+ o.innerHTML='<div class="panel"><h2>⚠ Algo ha fallado</h2><div class="sub" style="opacity:1">El juego se ha quedado atascado (pantalla negra). Tu partida está guardada. Puedes volver al campamento o recargar.</div><div class="sub" id="crD" style="font-size:.7rem;word-break:break-all"></div><div class="acts2"><button class="btn" id="crC">↩ Volver al campamento</button><button class="btn alt" id="crR">↻ Recargar</button></div></div>';
+ document.body.appendChild(o);document.getElementById('crD').textContent=String((e&&e.message)||e||'');
+ document.getElementById('crC').onclick=()=>{o.remove();CRASHED=0;ERRN=0;try{TEST=0;camp();}catch(x){location.reload();}};document.getElementById('crR').onclick=()=>location.reload();}
+function loopBad(e){const n=performance.now();if(n-ERRT>1500)ERRN=0;ERRT=n;if(++ERRN===1)console.error(e);if(ERRN>=45)crashUI(e);}
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+ try{pan(dt);update(dt*SPD,t/1000);}catch(e){loopBad(e);}
+ try{R.render(S,C);}catch(e){loopBad(e);}
+ requestAnimationFrame(loop);}
 
 // ---------- contenido creado, consejero y panel admin ----------
 const stoneM=new T.MeshStandardMaterial({color:0x9a958a,roughness:1});
@@ -1240,7 +1297,31 @@ function design(q){const nq=norm(q),has=r=>new RegExp('\\b('+r+')').test(nq);
  const pw=u.hp*(u.d/u.cd)*(1+u.r*.05)*(1+u.sx*.12)*(1+(u.sp-2)*.04);u.cost=Math.max(10,Math.min(5000,Math.round(.048*Math.pow(pw,.94))));u.u=Math.max(1,Math.min(50,Math.round(u.cost/14)));
  return Object.assign(u,{n:nm,c,ds:'Diseñada por la IA del juego'});}
 function make(q){const u=design(q),n=addCustom({units:[u]});return n?TYPES[TYPES.length-1]:null;}
+const chestLine=c=>c.ic+' '+c.n+' ('+c.cost+' de oro): '+c.t.map(e=>e[0]+'% '+e[1]).join('; ')+'.';
+function chestInfo(nq){const where='Hay dos sitios. Para comprarlos: pestaña 🏪 Tienda, abajo del todo (tras Muros y Estacas), sección 🎁 Cofres, con el común, el normal y el legendario y el precio de cada uno. Para guardarlos y abrirlos: pestaña ⚔ Guerra, sección 🎁 Mis cofres, con 6 casillas. Cuando termina el tiempo de un cofre, tócalo para abrirlo.';
+ const odds=CHESTS.map(chestLine).join('\n');
+ const bat='Además, cada 3 partidas ganas un cofre gratis en una casilla: 70% común, 25% normal y 5% legendario. Si tienes las 6 casillas llenas no se pierde: lo recibes en la partida siguiente, cuando tengas una libre.';
+ const tm='Tiempos de espera: común 10 minutos, normal 1 hora y legendario 3 horas. Corren aunque cierres el juego. En el panel de administrador hay un botón para quitar el tiempo de los cofres que tienes.';
+ if(/\bdonde|\bcomo (llego|accedo|encuentro|consigo|compro|abro)|\ben que (pestana|sitio|parte)/.test(nq))return where;
+ if(/tarda|tiempo|minutos|horas|esperar|demora|casillas?|slots?|temporizador/.test(nq))return tm+' Tienes 6 casillas; los cofres de la tienda y los de las partidas ocupan una cada uno.';
+ if(/probabilidad|porcentaje|%|que (tocan|dan|traen|hay|sale|salen|contienen)|premios?\b|tabla/.test(nq))return 'Probabilidades de cada cofre al abrirlo:\n'+odds+'\n'+bat;
+ if(/precio|cuesta|cuanto|valen|vale\b|caro|barato/.test(nq))return 'Precios: '+CHESTS.map(c=>c.n+' '+c.cost+' de oro').join(', ')+'. '+where;
+ return where+'\n'+odds+'\n'+bat+'\n'+tm;}
+function howTo(){return 'Cómo se juega:\n1. 🏪 Tienda: compra tropas con oro. Allí también hay 🧱 Muros, 🪤 Estacas y 🎁 Cofres (común, normal y legendario).\n2. ⚔ Guerra: pulsa «Ir a la guerra».\n3. Abajo elige la sección: Tropas, Muros o Estacas. Toca una y luego el lado izquierdo del campo para colocarla; arrastra una tropa para moverla.\n4. 🗑 Eliminar tropa, muro o estaca las quita. Las flechitas de los lados ocultan o abren los paneles.\n5. Formaciones y Estratega te ayudan a colocar el ejército según el enemigo.\n6. Pulsa «Empezar batalla». Ganar da oro y XP, y cada 3 partidas te dan un cofre gratis.\n7. En Guerra tienes 🎁 Mis cofres (6 casillas; cada cofre tarda en abrirse) y las 📅 Misiones de hoy, que cambian cada día.\n8. Al subir de nivel se desbloquean tropas, formaciones y mapas.\nPregúntame «dónde está…» lo que quieras y te lo digo.';}
+function whereIs(nq){if(!/\bdonde|\bcomo (llego|accedo|encuentro)|\ben que (pestana|sitio|parte)/.test(nq))return '';
+ const W=[[/\btienda/,'La Tienda es la pestaña 🏪 de abajo del campamento. Allí compras tropas, muros, estacas y cofres.'],
+ [/\bmuros?\b|muralla/,'Compras muros en 🏪 Tienda → 🧱 Muros. En la guerra los colocas desde la sección 🧱 Muros de abajo y los quitas con 🗑 Eliminar muro.'],
+ [/estacas?|trampas?/,'Compras estacas en 🏪 Tienda → 🪤 Estacas. En la guerra las colocas desde la sección 🪤 Estacas y las quitas con 🗑 Eliminar estaca.'],
+ [/\btropas?\b|soldados?|ejercito|unidades?/,'Compras tropas en 🏪 Tienda (las primeras de la lista). En la guerra las colocas desde la sección 🛡 Tropas y las quitas con 🗑 Eliminar tropa.'],
+ [/misiones?|diarias?/,'En la pestaña ⚔ Guerra, debajo del modo de juego: 📅 Misiones de hoy. Cambian cada día.'],
+ [/formacion/,'En la pantalla de colocar tropas, en el panel de botones de abajo (flecha de la derecha): Formaciones. Se compran ahí con oro.'],
+ [/ajustes|musica|sonido|pendrive|logros?|cerebro/,'En la pestaña ⚙ Ajustes: música y efectos, Cómo se juega, logros, cerebro de la IA y el guardado en pendrive.'],
+ [/\bmapas?\b|modo\b|modos\b|oleadas|asedio/,'En la pestaña ⚔ Guerra: «Modo Mapa» para elegir el mapa y los modos de juego (batalla, asedio, oleadas).']];
+ const w=W.find(x=>x[0].test(nq));return w?w[1]:'';}
 function reply(q){const nq=norm(q);
+ if(/\b(cofres?|casillas?)\b/.test(nq)&&!/\b(crea|crear|haz|hazme|inventa|disena|construye|genera)\b/.test(nq))return chestInfo(nq);
+ if(/\bcomo (se )?(juego|juega|jugar|empiezo|empezar)\b|instrucciones|tutorial|\breglas\b/.test(nq))return howTo();
+ const wh=whereIs(nq);if(wh)return wh;
  const it=FJ.intent(q);if(it==='c'){const r=FJ.create(q);if(phase==='camp')campUI();return r.msg;}
  const e=find(q);
  if(e){const f=fn(e.f||'linea');return e.n+': '+e.t+' '+(e.c||'')+' Formación recomendada: '+f.n+' ('+status(f.id)+').';}
@@ -1249,7 +1330,7 @@ function reply(q){const nq=norm(q);
  if(it==='h')return 'Dime qué quieres crear. Una unidad (con arma o criatura: «un lancero gigante rojo»), un objeto 3D (volcán, torre, castillo, templo, portal…) o un territorio (lava, nieve, bosque, pantano…). Puedes enlazarlos: «un volcán que escupa perros ardiendo».';
  if(/ejercito|historia|antigu/.test(nq))return 'Conozco a: '+all().map(x=>x.n).join(', ')+'. Pregúntame por cualquiera, por formaciones, o dime «crea una unidad…».';
  return localAdvice(q);}
-function dlj(name,obj){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();}
+function dlj(name,obj){return dsave(name,JSON.stringify(obj,null,1)).catch(e=>{try{popup('No se pudo descargar: '+(e&&e.message||e));}catch(x){}});}
 function brainUI(){return '<h2 style="font-size:1rem;margin-top:16px">🧠 Cerebro de la IA</h2><div class="sub">La IA del juego funciona sin internet y sin nadie detrás: todo su conocimiento está dentro. Aprende qué formaciones te funcionan contra cada enemigo.</div><div class="acts2"><button class="btn alt" id="brD">⬇ Descargar cerebro</button><button class="btn alt" id="brL">📂 Cargar cerebro</button></div><div class="sub" id="brS">Puedes editar el archivo descargado para enseñarle ejércitos nuevos y cargarlo de vuelta.</div>';}
 function bind(on){const st=t=>{const e=$('brS');if(e)e.textContent=t;};
  on('brD',()=>{dlj('legiones-cerebro.json',{tipo:'cerebro-legiones',v:1,ejercitos:all(),memoria:M()});st('Descargado «legiones-cerebro.json».');});
@@ -1382,7 +1463,8 @@ function end(win){SPD=.3;setTimeout(spd,1500);fightOff();try{navigator.vibrate&&
  SV.ach=SV.ach||{};ACH.forEach(a=>{if(!SV.ach[a[0]]&&a[3](win,IA.en)){SV.ach[a[0]]=1;toast('🏅 Logro: '+a[1]);}});}
 function sum(){return ' · Bajas: tú '+DEAD[0]+', enemigo '+DEAD[1]+(IA.cur?' · Formación: '+IA.cur:'');}
 // ayuda y tutorial
-function hint(){const t=sel>=0&&TYPES[sel];return WX[2]+' '+WX[0]+(WX[1]<1?' (los tiradores hacen menos daño)':'')+(t?' · «'+t.n+'»: vida '+t.hp+', daño '+t.d+', alcance '+t.r+'. '+CNT(t):'')+' · Toca el lado izquierdo para colocar; arrastra una tropa para moverla.';}
+function hint(){try{return hint0();}catch(e){return '';}}
+function hint0(){const t=sel>=0&&TYPES[sel];return WX[2]+' '+WX[0]+(WX[1]<1?' (los tiradores hacen menos daño)':'')+(t?' · «'+t.n+'»: vida '+t.hp+', daño '+t.d+', alcance '+t.r+'. '+CNT(t):'')+' · Toca el lado izquierdo para colocar; arrastra una tropa para moverla.';}
 function tour(){SV.tut=1;save();const P=[['🏪 Tienda','Compra tropas con tu oro. Cada una indica contra quién es fuerte o débil.'],['⚔ Guerra','Pulsa «Ir a la guerra» y coloca tus tropas en el lado izquierdo. Puedes arrastrarlas para moverlas.'],['📐 Formaciones','Se desbloquean con nivel y oro, y colocan tu ejército solas.'],['🎮 En batalla','Pausa, acelera y da órdenes: Avanzar, Mantener o Retirar. Cuenta el clima, los flancos (por la espalda se hace más daño) y la moral.']];let i=0;
  const o=document.createElement('div');o.className='ov';o.style.cssText='display:flex;z-index:70';document.body.appendChild(o);
  const show=()=>{o.innerHTML='<div class="panel"><h2>'+P[i][0]+'</h2><div class="sub" style="opacity:1">'+P[i][1]+'</div><div class="sub">'+(i+1)+' / '+P.length+'</div><div class="acts2"><button class="btn" id="tn">'+(i<P.length-1?'Siguiente':'¡A jugar!')+'</button><button class="btn alt" id="tx">Saltar</button></div></div>';$('tn').onclick=()=>{if(++i>=P.length)o.remove();else show();};$('tx').onclick=()=>o.remove();};show();}
@@ -1404,10 +1486,10 @@ function bind(){const i=$('updI');if(i)i.innerHTML=info();const go=$('updGo');if
   if(!code||!/Legiones|Antig/.test(txt)){msg('Ese archivo no parece el juego de Legiones. No se ha cambiado nada.');return;}
   if(!code.includes(KEY)){msg('Ese juego guarda la partida en otro sitio y la perderías. No se ha cambiado nada.');return;}
   try{new Function(code);}catch(e){msg('El archivo tiene un error y no se instala: '+e.message);return;}
-  if(!confirm('¿Instalar «'+fl.name+'» ('+kb(code.length)+')?\nTu partida, música y logros no se tocan. Si falla al arrancar, vuelve sola a la versión anterior.'))return;
+  if(!await askOk('¿Instalar «'+fl.name+'» ('+kb(code.length)+')?\nTu partida, música y logros no se tocan. Si falla al arrancar, vuelve sola a la versión anterior.'))return;
   try{save();if(SY)await SY.flush();await put({n:fl.name,code,t:Date.now()});msg('Actualización instalada. Reiniciando…');setTimeout(()=>location.reload(),700);}catch(e){msg('No se pudo guardar la actualización: '+(e.name||e));}
  };r.readAsText(fl);};f.click();};
- $('updRst').onclick=async()=>{if(!window.__ovInfo){msg('Ya estás en la versión original.');return;}if(!confirm('¿Volver a la versión original del archivo? Tu partida no se toca.'))return;try{await del();msg('Restaurada la original. Reiniciando…');setTimeout(()=>location.reload(),600);}catch(e){msg('No se pudo restaurar.');}};}
+ $('updRst').onclick=async()=>{if(!window.__ovInfo){msg('Ya estás en la versión original.');return;}if(!await askOk('¿Volver a la versión original del archivo? Tu partida no se toca.'))return;try{await del();msg('Restaurada la original. Reiniciando…');setTimeout(()=>location.reload(),600);}catch(e){msg('No se pudo restaurar.');}};}
 return {bind};})();
 const TABS={r:['r'],m:['m'],u:['u','c'],i:['i'],mu:['mu'],up:['up']},HELP={up:'Actualizaciones: sube el archivo del juego nuevo y se instala aquí mismo, sin perder partida, música ni logros.',r:'Recursos: dan oro o XP y desbloquean todo para probar el juego.',m:'Creador de mapas: abre el editor para pintar terreno, montañas, muros y criaturas salvajes. Abajo creas territorios con reglas propias.',u:'Creador de criaturas: define vida, daño, alcance, velocidad y coste. Aparecen en la tienda.',i:'Creador con IA: describe una unidad o un territorio y la IA del juego lo crea, sin internet.',mu:'Música: sube tus propias canciones (MP3, OGG, WAV…). Se guardan en la memoria del juego y viajan con tu partida a Drive o al pendrive.'};
 const admNav=()=>'<div class="nav">'+[['r','🪙','Recursos'],['m','🗺','Mapas'],['u','🐺','Criaturas'],['i','✨','IA'],['mu','🎵','Música'],['up','📦','Actualizar']].map(x=>'<button data-a="'+x[0]+'" class="'+(x[0]===admTab?'on':'')+'"><b>'+x[1]+'</b>'+x[2]+'</button>').join('')+'</div>';
@@ -1424,7 +1506,7 @@ function admUI(){const p=$('admP');
   const mlist=(SV.noorig?'<div class="row"><div class="tx"><b>Tema original</b><br><small>Eliminado</small></div><button class="btn alt" id="morig">↩ Restaurar</button></div>':'<div class="row"><div class="tx"><b>Tema original</b><br><small>Suena solo si no hay canciones tuyas</small></div><button class="btn alt" id="morig">🗑 Eliminar</button></div>')+ml.map(x=>mrow(x.id,x.n,(x.sz/1048576).toFixed(1)+' MB'+(MUSD[x.id]?'':' · ⚠ falta el archivo en este dispositivo'),MAid===x.id)).join('');
   const list=SV.custom.units.map(u=>esc(u.n)+' (nv '+u.u+')').concat(SV.custom.maps.map(m=>'🗺 '+esc(m.n))).join(' · ')||'Nada todavía.';
   p.innerHTML='<div class="sub">'+HELP[admTab]+'</div><div class="sec" data-s="r"><h2>Panel admin</h2><div class="sub">Oro '+SV.gold+' · XP '+SV.xp+' · Nivel '+SV.level+'</div>'+
-  '<div class="acts2"><button class="btn alt" id="g1">+1000 oro</button><button class="btn alt" id="g2">+1000 XP</button><button class="btn alt" id="g3">Desbloquear todo</button></div>'+
+  '<div class="acts2"><button class="btn alt" id="g1">+1000 oro</button><button class="btn alt" id="g2">+1000 XP</button><button class="btn alt" id="g3">Desbloquear todo</button><button class="btn alt" id="g4">⏩ Quitar tiempo de cofres</button></div>'+
   '</div><div class="sec" data-s="i"><h2 style="font-size:1rem;margin-top:16px">Creador con IA</h2><div class="sub">Pide unidades, armas o territorios. La IA del juego diseña la unidad sola, sin internet.</div>'+
     '<textarea id="aip" placeholder="Ej: un cañón que dispara pollos explosivos y un territorio volcánico"></textarea>'+
   '<div class="acts2"><button class="btn" id="aib">Crear con IA</button><button class="btn alt" id="aex">Añadir cañón de pollos</button></div><div class="sub" id="ais"></div>'+
@@ -1456,6 +1538,7 @@ function admUI(){const p=$('admP');
   $('g1').onclick=()=>{SV.gold+=1000;done();};
   $('g2').onclick=()=>{SV.xp+=1000;SV.level=lv(SV.xp);done();};
   $('g3').onclick=()=>{SV.xp=Math.max(SV.xp,xpAt(100));SV.level=lv(SV.xp);done();};
+  $('g4').onclick=()=>{SL().forEach(s=>{if(s&&s.t>Date.now())s.t=Date.now();});done();};
   $('aex').onclick=()=>{addCustom({units:[POLLO]});admUI();$('ais').textContent='Añadido: Cañón de pollos (míralo en la tienda).';};
   $('aib').onclick=async()=>{const q=v('aip').trim();if(!q)return;
     $('ais').textContent='Pensando…';
@@ -1467,7 +1550,7 @@ function admUI(){const p=$('admP');
   $('cx').onclick=()=>{$('admO').style.display='none';campUI();};
 }
 
-SV.map=SV.map||0;setMap(SV.map);camp();requestAnimationFrame(loop);
+SV.map=SV.map||0;try{setMap(SV.map);camp();}catch(e){loopBad(e);}requestAnimationFrame(loop);
 </script>
 </body>
 </html>
